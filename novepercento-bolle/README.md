@@ -4,8 +4,9 @@ Storia Instagram animata per l'uscita del singolo **BOLLE** di **novepercento**.
 
 | | |
 |---|---|
-| File | `out/novepercento_BOLLE_story_1080x1920.mp4` |
-| Formato | 1080×1920 (9:16), 30 fps, 15 s, H.264 High, BT.709, traccia audio AAC muta |
+| File | `out/novepercento_BOLLE_story_IG.mp4` (43 MB, pronto per Instagram) |
+| Formato | 1080×1920 (9:16), 30 fps, 15 s, H.264 High ~22 Mbps, BT.709, traccia audio AAC muta |
+| Master | `out/novepercento_BOLLE_story_1080x1920.mp4` (~130 Mbps, non versionato: si rigenera con `render.js`) |
 | Poster statico | `out/novepercento_BOLLE_story_poster.png` |
 | Safe zone | contenuti tra 270 px e 1640 px dall'alto (barre UI di Instagram libere) |
 
