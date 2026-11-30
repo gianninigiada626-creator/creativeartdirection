@@ -1,3 +1,4 @@
 node_modules/
-out/stills/
-out/full/
+out/*
+!out/*_IG.mp4
+!out/*_poster.png
