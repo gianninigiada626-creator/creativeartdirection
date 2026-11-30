@@ -33,9 +33,9 @@ const PX = 256;                       // px per world unit on the z=0 plane (cam
 const py2y = py => (960 - py) / PX;   // story pixel row → world y
 
 // ───────────────────────── timeline & layout
-const T = { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, fuori: 3.95 };
-const LAYOUT = { sig: py2y(392), cover: py2y(858), bolle: py2y(1300), fuori: py2y(1522) };
-const SIZES = { cover: 600 / PX, bolle: 570 / PX, fuori: 500 / PX, sig: 560 / PX };
+const T = { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, exit: 6.75, fo: 7.85 };
+const LAYOUT = { sig: py2y(440), cover: py2y(905), bolle: py2y(1348), act1: py2y(918), fo: py2y(955) };
+const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX };
 
 // ───────────────────────── renderer / camera
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -165,17 +165,19 @@ scene.add(rim);
 // ───────────────────────── backdrop: dark bordeaux cyclorama with a soft light pool behind the cover
 const BG_Z = -2.0;
 const bgMat = new THREE.ShaderMaterial({
-  uniforms: { uFlash: { value: 0 }, cA: { value: new THREE.Color('#6e0c18') }, cB: { value: new THREE.Color('#3a060d') }, cC: { value: new THREE.Color('#120105') } },
+  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, cA: { value: new THREE.Color('#6e0c18') }, cB: { value: new THREE.Color('#3a060d') }, cC: { value: new THREE.Color('#120105') } },
   vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `
-    uniform float uFlash; uniform vec3 cA, cB, cC; varying vec3 vW;
+    uniform float uFlash, uLight, uPool; uniform vec3 cA, cB, cC; varying vec3 vW;
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
       vec2 p = vW.xy - vec2(-0.1, 0.55);
       float r = length(p * vec2(1.0, 0.68));
       vec3 col = mix(cA, cB, smoothstep(0.0, 2.6, r));
       col = mix(col, cC, smoothstep(2.3, 6.0, r));
-      col += cA * 0.32 * exp(-pow(length((vW.xy - vec2(0.0, 2.25)) * vec2(0.55, 1.6)), 2.0));   // soft pool behind the name
+      col += cA * 0.32 * exp(-pow(length((vW.xy - vec2(0.0, 2.05)) * vec2(0.55, 1.6)), 2.0));   // soft pool behind the name
+      col *= uLight;
+      col += cA * uPool * 2.3 * exp(-pow(length((vW.xy - vec2(0.0, 0.0)) * vec2(0.42, 0.85)), 2.0)) + cA * uPool * 0.5 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0));   // pool behind "fuori ora"
       col += vec3(1.0, 0.5, 0.55) * uFlash * smoothstep(3.0, 0.0, length(vW.xy - vec2(0.0, 0.4))) * 0.22;
       col += (hash(gl_FragCoord.xy) - 0.5) * 0.004;                     // dither against banding
       gl_FragColor = vec4(col, 1.0);
@@ -455,63 +457,43 @@ const bolleLetters = [];
 }
 bolleGroup.scale.setScalar(bolleGroup.userData.k);
 
-// ───────────────────────── "FUORI ORA" — liquid black chrome, hand-drawn organic strokes, drawn on like poured ink
-const chromeMat = new THREE.MeshPhysicalMaterial({ color: '#9c9ca0', metalness: 1.0, roughness: 0.05, envMap: chromeEnv, envMapIntensity: 1.0 });
-const FUORI_DEF = [
-  { ch: 'F', w: 0.46, strokes: [
-      poly([0.03, -0.03], [0.0, 0.35], [0.03, 0.7], [0.0, 1.0]),
-      poly([0.0, 1.0], [0.18, 1.05], [0.34, 0.99], [0.48, 1.03]),
-      poly([0.02, 0.54], [0.17, 0.57], [0.36, 0.52]) ] },
-  { ch: 'U', w: 0.54, strokes: [ join(poly([0.0, 1.02], [0.02, 0.6]), arc(0.27, 0.3, 0.26, 0.3, 180, 360, 48), poly([0.53, 0.3], [0.55, 0.7], [0.53, 1.03])) ] },
-  { ch: 'O', w: 0.64, strokes: [ arc(0.32, 0.5, 0.33, 0.52, 100, 478, 120) ] },
-  { ch: 'R', w: 0.5, strokes: [
-      poly([0.02, -0.02], [0.0, 0.5], [0.02, 1.0]),
-      join(poly([0.02, 1.0], [0.24, 1.02]), arc(0.24, 0.775, 0.23, 0.245, 90, -90, 40), poly([0.24, 0.53], [0.03, 0.53])),
-      poly([0.17, 0.53], [0.33, 0.27], [0.5, -0.02]) ] },
-  { ch: 'I', w: 0.04, strokes: [ poly([0.02, -0.02], [-0.01, 0.5], [0.02, 1.03]) ] },
-  { ch: ' ', w: 0.22, strokes: [] },
-  { ch: 'O', w: 0.64, strokes: [ arc(0.32, 0.5, 0.33, 0.52, 80, 458, 120) ] },
-  { ch: 'R', w: 0.5, strokes: [
-      poly([0.02, -0.02], [-0.01, 0.5], [0.02, 1.0]),
-      join(poly([0.02, 1.0], [0.24, 1.02]), arc(0.24, 0.775, 0.23, 0.245, 90, -90, 40), poly([0.24, 0.53], [0.03, 0.53])),
-      poly([0.17, 0.53], [0.34, 0.26], [0.52, -0.02]) ] },
-  { ch: 'A', w: 0.6, strokes: [
-      poly([0.0, -0.02], [0.15, 0.5], [0.3, 1.03]),
-      poly([0.3, 1.03], [0.45, 0.5], [0.6, -0.02]),
-      poly([0.13, 0.37], [0.3, 0.4], [0.47, 0.36]) ] },
-];
-const fuoriGroup = new THREE.Group();
-scene.add(fuoriGroup);
-const fuoriStrokes = [];
-{
-  let cursor = 0, order = 0;
-  const gap = 0.2;
-  FUORI_DEF.forEach((L, i) => {
-    const g = new THREE.Group();
-    L.strokes.forEach((p, k) => {
-      const seed = i * 3.1 + k * 1.3 + 0.7;
-      const tb = new Tube(p, { R: 0.07, zS: 0.9, NT: 40, step: 0.006, capRings: 10, seed, bulge: 0.0, fan: 0.0, liquid: 0.36, tip: 0.25, wob: 0.026 });
-      const mesh = new THREE.Mesh(tb.geo, chromeMat);
-      mesh.castShadow = true; mesh.frustumCulled = false;
-      mesh.position.set(-L.w / 2, -0.5, 0);
-      g.add(mesh);
-      fuoriStrokes.push({ tb, order: order++, letter: i, mesh });
-    });
-    g.position.set(cursor + L.w / 2, 0.012 * Math.sin(i * 2.1), 0);
-    g.rotation.z = 0.025 * Math.sin(i * 1.7 + 0.5);
-    fuoriGroup.add(g);
-    L.g = g; L.x = cursor + L.w / 2;
-    cursor += L.w + gap;
-  });
-  const total = cursor - gap;
-  FUORI_DEF.forEach(L => { L.g.position.x = L.x - total / 2; });
-  fuoriGroup.userData.k = SIZES.fuori / (total + 0.12);
-}
-fuoriGroup.scale.setScalar(fuoriGroup.userData.k);
-
-// ───────────────────────── async assets: cover + signature
+// ───────────────────────── async assets: cover + chrome scripts (signature, "fuori ora")
 const tl = new THREE.TextureLoader();
-let coverGroup, coverPivot, glintMat, sigGroup, sigU;
+let coverGroup, coverPivot, coverFront, coverShadow, glintMat, sig, fo;
+const scriptMats = [];
+
+// liquid-chrome script: real 3D (displaced heightfield) + write-on with a tapering, closed ink tip
+async function makeScript(prefix, inkWidth, segX, depthK) {
+  const [a, n, h, r] = await Promise.all(['alpha', 'normal', 'height', 'reveal'].map(k => tl.loadAsync(`assets/${prefix}_${k}.png`)));
+  [a, n, h, r].forEach(t => { t.anisotropy = 8; });
+  const U = { uReveal: { value: 0 }, tReveal: { value: r }, uTaper: { value: 0.06 } };
+  const w = inkWidth / 0.9, hh = w * a.image.height / a.image.width;
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: '#9c9ca0', metalness: 1.0, roughness: 0.09, normalMap: n, normalScale: new THREE.Vector2(1.4, 1.4),
+    displacementMap: h, displacementScale: w * depthK, alphaMap: a, transparent: true, envMap: chromeEnv, envMapIntensity: 1.05,
+  });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uReveal; uniform float uTaper; uniform sampler2D tReveal;\n' + sh.vertexShader.replace('#include <displacementmap_vertex>',
+      `#ifdef USE_DISPLACEMENTMAP
+         float rvv = texture2D(tReveal, vDisplacementMapUv).g;
+         float tap = 1.0 - smoothstep(uReveal - uTaper, uReveal, rvv);
+         transformed += normalize(objectNormal) * (texture2D(displacementMap, vDisplacementMapUv).x * displacementScale + displacementBias) * tap;
+       #endif`);
+    sh.fragmentShader = 'uniform float uReveal; uniform sampler2D tReveal;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>',
+      `#include <alphamap_fragment>
+       float rv = texture2D(tReveal, vAlphaMapUv).g;
+       diffuseColor.a *= 1.0 - smoothstep(uReveal - 0.02, uReveal, rv);`);
+  };
+  scriptMats.push(mat);
+  const group = new THREE.Group(), pivot = new THREE.Group();
+  group.add(pivot); scene.add(group);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hh, segX, Math.round(segX * hh / w)), mat);
+  mesh.position.y = -0.03 * hh;
+  mesh.castShadow = false;
+  pivot.add(mesh);
+  return { group, pivot, mesh, U };
+}
 
 async function init() {
   const coverTex = await tl.loadAsync('assets/cover.jpg');
@@ -519,14 +501,14 @@ async function init() {
   coverTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const S = SIZES.cover;
   coverGroup = new THREE.Group(); coverPivot = new THREE.Group(); coverGroup.add(coverPivot); scene.add(coverGroup);
-  const front = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: coverTex, roughness: 0.3,
+  coverFront = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: coverTex, roughness: 0.3,
     clearcoat: 0.45, clearcoatRoughness: 0.1, specularIntensity: 0.25, envMapIntensity: 0.45 });
   const edge = new THREE.MeshPhysicalMaterial({ color: '#3a0710', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2 });
-  const card = new THREE.Mesh(new THREE.BoxGeometry(S, S, 0.03), [edge, edge, edge, edge, front, front]);
+  const card = new THREE.Mesh(new THREE.BoxGeometry(S, S, 0.03), [edge, edge, edge, edge, coverFront, coverFront]);
   card.castShadow = true;
   coverPivot.add(card);
-  const cs = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.ShadowMaterial({ color: '#0c0003', opacity: 0.5 }));
-  cs.position.z = 0.017; cs.receiveShadow = true; coverPivot.add(cs);
+  coverShadow = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.ShadowMaterial({ color: '#0c0003', opacity: 0.5 }));
+  coverShadow.position.z = 0.017; coverShadow.receiveShadow = true; coverPivot.add(coverShadow);
   glintMat = new THREE.ShaderMaterial({
     uniforms: { uG: { value: -2 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -537,50 +519,49 @@ async function init() {
   const glint = new THREE.Mesh(new THREE.PlaneGeometry(S, S), glintMat);
   glint.position.z = 0.018; coverPivot.add(glint);
 
-  // signature — black liquid chrome ink
-  const [sa, sn, sr] = await Promise.all(['sig_alpha', 'sig_normal', 'sig_reveal'].map(n => tl.loadAsync(`assets/${n}.png`)));
-  [sa, sn, sr].forEach(t => { t.anisotropy = 8; });
-  sigU = { uReveal: { value: 0 }, tReveal: { value: sr } };
-  const sigMat = new THREE.MeshPhysicalMaterial({
-    color: '#9c9ca0', metalness: 1.0, roughness: 0.11, normalMap: sn, normalScale: new THREE.Vector2(1.4, 1.4),
-    alphaMap: sa, transparent: true, envMap: chromeEnv, envMapIntensity: 1.0,
-  });
-  sigMat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, sigU);
-    sh.fragmentShader = 'uniform float uReveal; uniform sampler2D tReveal;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>',
-      `#include <alphamap_fragment>
-       float rv = texture2D(tReveal, vAlphaMapUv).g;
-       diffuseColor.a *= 1.0 - smoothstep(uReveal - 0.03, uReveal, rv);`);
-  };
-  const sw = SIZES.sig / 0.9, sh = sw * sa.image.height / sa.image.width;   // ink spans ~90% of the texture
-  sigGroup = new THREE.Group(); scene.add(sigGroup);
-  const sigMesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), sigMat);
-  sigMesh.position.y = -0.03;
-  sigGroup.add(sigMesh);
+  sig = await makeScript('sig', SIZES.sig, 520, 0.0102 * 1.2);
+  fo = await makeScript('fo', SIZES.fo, 760, 0.0135 * 1.35);
+  fo.mesh.material.color.set('#c4c4c8'); fo.mesh.material.envMapIntensity = 1.3;
 }
 
 // ───────────────────────── per-frame state (pure function of t)
 const envRot = new THREE.Euler();
+const easeInCubic = t => Math.pow(clamp(t), 3);
 function update(t) {
-  // CAMERA — macro on the bubble → pull-back reveal → slow cinematic drift
-  const pull = easeInOutQuint((t - 0.95) / 3.4);
-  const drift = easeInOutSine((t - 4.3) / 10.7);
-  const shake = t > T.pop ? 0.025 * Math.exp(-(t - T.pop) * 9) : 0;
-  const cz = lerp(lerp(9.8, 9.2, easeInOutSine(t / 1.05)), 14.1, pull) - 0.55 * drift;
-  const cx = lerp(-0.12, 0.0, pull) + 0.32 * drift - 0.06 * Math.sin(t * 0.21) * drift + shake * Math.sin(t * 83);
-  const ty = lerp(LAYOUT.cover, 0.06, pull);
-  const cy = ty + lerp(0.05, 0.1, pull) + 0.06 * Math.sin(t * 0.17) * drift + shake * Math.cos(t * 61);
-  camera.position.set(cx, cy, cz);
-  camera.lookAt(cx * 0.3, ty, 0);
-  camera.rotateZ(lerp(-0.035, 0, pull));
+  const live = smooth(2.2, 4.5, t);
 
-  // light travels slowly across every glossy surface
-  envRot.set(0.05 * Math.sin(t * 0.2), lerp(-0.25, 0.55, easeInOutSine(t / 15)), 0);
+  // CAMERA — act 1: macro on the bubble → pull-back reveal → drift · act 2: push-in, tilt with the released balloons, settle on "fuori ora"
+  const pull = easeInOutQuint((t - 0.95) / 3.4);
+  const d1 = easeInOutSine((t - 4.3) / 4.0);
+  const shake = t > T.pop ? 0.025 * Math.exp(-(t - T.pop) * 9) : 0;
+  let cz = lerp(lerp(9.8, 9.2, easeInOutSine(t / 1.05)), 14.1, pull) - 0.35 * d1;
+  let cx = lerp(-0.12, 0.0, pull) + 0.22 * d1;
+  let ty = lerp(LAYOUT.cover, LAYOUT.act1, pull);
+  let cy = ty + lerp(0.05, 0.1, pull);
+  const e = easeInOutCubic((t - (T.exit - 0.2)) / 2.1);
+  const lift = Math.sin(Math.PI * clamp((t - T.exit) / 2.0)) * 0.5;
+  const h2 = easeInOutSine((t - 8.7) / 6.3);
+  cz = lerp(cz, 13.2, e) - 0.75 * h2;
+  cx = lerp(cx, 0.0, e) + 0.22 * h2;
+  ty = lerp(ty, 0.0, e) + lift;
+  cy = lerp(cy, 0.06, e) + lift * 0.35 + 0.05 * h2;
+  camera.position.set(cx + shake * Math.sin(t * 83), cy + shake * Math.cos(t * 61), cz);
+  camera.lookAt(cx * 0.3, ty, 0);
+  camera.rotateZ(lerp(-0.035, 0, pull) + 0.012 * Math.sin(Math.PI * clamp((t - T.exit) / 2.2)));
+
+  // light travels across every glossy surface; two fast light-sweeps over the chrome in the finale
+  const sweepRot = 0.95 * easeInOutCubic((t - 10.3) / 1.5) + 0.95 * easeInOutCubic((t - 13.0) / 1.5);
+  envRot.set(0.05 * Math.sin(t * 0.2), lerp(-0.25, 0.55, easeInOutSine(t / 15)) + sweepRot, 0);
   scene.environmentRotation.copy(envRot);
-  chromeMat.envMapRotation.copy(envRot);
+  scriptMats.forEach(m => m.envMapRotation.copy(envRot));
   if (VARIANT === 'black') bolleMat.envMapRotation.copy(envRot);
 
+  // backdrop: act-1 light dims as the scene empties, a pool opens behind "fuori ora"
+  const out = smooth(T.exit, T.exit + 1.3, t);
   bgMat.uniforms.uFlash.value = t > T.pop ? Math.exp(-(t - T.pop) * 7) : 0;
+  bgMat.uniforms.uLight.value = lerp(1.0, 0.42, out);
+  bgMat.uniforms.uPool.value = smooth(T.fo - 0.4, T.fo + 1.6, t);
+  bgShadow.material.opacity = 0.6 * (1 - out);
   grade.uniforms.uTime.value = t;
   grade.uniforms.uFade.value = smooth(0.0, 0.6, t);
 
@@ -605,60 +586,66 @@ function update(t) {
   });
   ['position', 'aA', 'aS'].forEach(k => dropGeo.attributes[k].needsUpdate = true);
 
-  // COVER — born from the pop: half-flip into place, soft landing
+  // COVER — born from the pop (half-flip), then sinks back into the dark
   const tc = t - T.cover;
-  coverGroup.visible = tc > 0;
+  const ce = easeInCubic((t - T.exit - 0.15) / 1.25);
+  coverGroup.visible = tc > 0 && ce < 1;
   const s = spring(tc, 0.85, 0.74);
-  coverGroup.position.set(0, LAYOUT.cover, lerp(HERO_POS.z, 0, easeOutCubic(tc / 1.3)));
+  coverGroup.position.set(0.25 * ce, LAYOUT.cover + 0.4 * ce, lerp(HERO_POS.z, 0, easeOutCubic(tc / 1.3)) - 7.5 * ce);
   coverGroup.scale.setScalar(Math.max(0.001, lerp(0.22, 1, s)));
-  coverGroup.rotation.set((1 - s) * 0.4, (1 - s) * -Math.PI, (1 - s) * 0.12);
-  const live = smooth(2.2, 4.5, t);
+  coverGroup.rotation.set((1 - s) * 0.4 - 0.55 * ce, (1 - s) * -Math.PI + 0.45 * ce, (1 - s) * 0.12 + 0.1 * ce);
+  coverFront.emissiveIntensity = 1 - 0.9 * Math.pow(ce, 0.7);
+  coverShadow.material.opacity = 0.5 * (1 - ce);
   coverPivot.rotation.set(0.035 * Math.sin(t * 0.5 + 0.4) * live, 0.07 * Math.sin(t * 0.37 - 0.2) * live, 0);
   coverPivot.position.y = 0.02 * Math.sin(t * 0.7) * live;
   const sweep = (t0, d) => (t >= t0 && t <= t0 + d) ? lerp(-0.35, 1.35, easeInOutCubic((t - t0) / d)) : -2;
-  glintMat.uniforms.uG.value = Math.max(sweep(5.4, 1.5), sweep(11.0, 1.6));
+  glintMat.uniforms.uG.value = sweep(5.0, 1.4);
 
-  // BOLLE — foil balloons inflate one by one (crumpled → taut)
+  // BOLLE — foil balloons inflate one by one (crumpled → taut) … then are let go and float up out of frame
   bolleGroup.position.set(0, LAYOUT.bolle, 0.5);
   bolleGroup.rotation.set(0.03 * Math.sin(t * 0.33) * live, 0.1 * Math.sin(t * 0.29 + 1.0) * live, 0);
   bolleLetters.forEach((o, i) => {
     const ti = t - (T.bolle + i * 0.1);
-    o.g.visible = ti > 0;
-    if (ti <= 0) return;
-    const inf = spring(ti, 1.35, 0.52);
-    const sc = spring(ti + 0.05, 1.1, 0.68);
+    const tx = t - (T.exit + [0.1, 0.0, 0.16, 0.06, 0.2][i]);
+    o.g.visible = ti > 0 && tx < 1.9;
+    if (!o.g.visible) return;
+    const inf = spring(ti, 1.5, 0.42);
+    const sc = spring(ti + 0.05, 1.25, 0.52);
     const breathe = 1 + 0.01 * Math.sin(t * 1.6 + i * 1.3) * smooth(1.2, 2.2, ti);
     const wk = 1 + 3.2 * Math.pow(1 - clamp(inf), 2);
-    o.tubes.forEach(tb => tb.build(tb.base * clamp(lerp(0.12, 1, inf), 0.05, 1.12) * breathe, 1, wk));
-    o.pivot.scale.setScalar(Math.max(0.001, lerp(0.55, 1, sc) * o.sc));
-    o.g.position.set(o.baseX, o.baseY + (1 - sc) * -0.25 + 0.012 * Math.sin(t * 0.9 + i * 1.4), o.baseZ);
-    o.g.rotation.set(0.02 * Math.sin(t * 0.6 + i), 0.04 * Math.sin(t * 0.5 + i * 0.8) * live, o.baseRot + (1 - sc) * (i % 2 ? 0.18 : -0.18));
+    o.tubes.forEach(tb => tb.build(tb.base * clamp(lerp(0.12, 1, inf), 0.05, 1.15) * breathe, 1, wk));
+    o.pivot.scale.setScalar(Math.max(0.001, lerp(0.45, 1, sc) * o.sc));
+    const up = tx > 0 ? 5.8 * tx * tx + 0.5 * tx : 0;                         // released: accelerating rise
+    const sway = tx > 0 ? 0.35 * tx * Math.sin(tx * 3.2 + i * 1.9) : 0;
+    o.g.position.set(o.baseX + sway, o.baseY + (1 - sc) * -0.4 + 0.012 * Math.sin(t * 0.9 + i * 1.4) + up, o.baseZ + (tx > 0 ? 0.6 * tx * (i % 2 ? 1 : -0.6) : 0));
+    o.g.rotation.set(0.02 * Math.sin(t * 0.6 + i) + (tx > 0 ? 0.25 * tx : 0), 0.04 * Math.sin(t * 0.5 + i * 0.8) * live + (tx > 0 ? (i % 2 ? 0.9 : -0.9) * tx * tx : 0),
+      o.baseRot + (1 - sc) * (i % 2 ? 0.32 : -0.32) + (tx > 0 ? (i % 2 ? -0.35 : 0.35) * tx : 0));
   });
 
-  // SIGNATURE — written in liquid chrome
+  // SIGNATURE — swings in while it writes; at the exit the ink retracts
   const ts = t - T.sig;
-  sigGroup.visible = ts > 0;
-  sigU.uReveal.value = lerp(-0.01, 1.04, easeInOutSine(ts / 1.5));
-  sigGroup.position.set(0, LAYOUT.sig + 0.01 * Math.sin(t * 0.6), 0.25);
-  sigGroup.rotation.set(0.04 * Math.sin(t * 0.4) * live, 0.06 * Math.sin(t * 0.33 + 2.0) * live, -0.015);
-  sigGroup.scale.setScalar(lerp(0.96, 1, easeOutCubic(ts / 1.8)));
+  const sOut = easeInOutSine((t - T.exit) / 0.75);
+  sig.group.visible = ts > 0 && sOut < 1;
+  sig.U.uReveal.value = Math.min(lerp(-0.01, 1.04, easeInOutSine(ts / 1.5)), lerp(1.04, -0.03, sOut));
+  const sIn = easeOutCubic(ts / 1.9);
+  sig.group.position.set(0, LAYOUT.sig + 0.01 * Math.sin(t * 0.6) + 0.25 * sOut, lerp(-0.5, 0.25, sIn));
+  sig.group.rotation.set(0.04 * Math.sin(t * 0.4) * live, lerp(-0.45, 0, sIn) + 0.06 * Math.sin(t * 0.33 + 2.0) * live, -0.015);
+  sig.group.scale.setScalar(lerp(0.9, 1, sIn));
 
-  // FUORI ORA — strokes pour in, one after another
-  fuoriGroup.position.set(0, LAYOUT.fuori, 0.35);
-  fuoriGroup.rotation.set(0.03 * Math.sin(t * 0.36) * live, 0.06 * Math.sin(t * 0.31 + 0.7) * live, 0);
-  fuoriStrokes.forEach(st => {
-    const tf = t - (T.fuori + st.order * 0.06);
-    st.mesh.visible = tf > 0;
-    if (tf <= 0) return;
-    const g = easeInOutSine(tf / 0.62);
-    const settle = lerp(0.75, 1, spring(tf - 0.1, 1.4, 0.55));
-    st.tb.build(0.07 * settle, Math.max(0.002, g), 1);
-  });
+  // FUORI ORA — alone: written in 3D liquid chrome while it swings round to face us
+  const tf = t - T.fo;
+  fo.group.visible = tf > 0;
+  fo.U.uReveal.value = lerp(-0.01, 1.04, easeInOutSine(tf / 1.75));
+  const fIn = easeOutCubic((tf + 0.1) / 2.7);
+  fo.group.position.set(lerp(0.35, 0, fIn), LAYOUT.fo + 0.015 * Math.sin(t * 0.7), lerp(-1.3, 0.3, fIn));
+  fo.group.rotation.set(lerp(-0.2, 0, fIn) + 0.03 * Math.sin(t * 0.45) * smooth(9.5, 11, t),
+    lerp(0.85, 0, fIn) + 0.07 * Math.sin(t * 0.37 + 0.6) * smooth(9.5, 11, t), lerp(0.06, -0.02, fIn));
+  fo.group.scale.setScalar(lerp(0.9, 1, fIn));
 }
 
 window.renderAt = t => {
-  const fast = t > 0.95 && t < 4.95;
-  const N = fast ? 4 : 1, shutter = 0.5 / FPS;
+  const N = (t > 0.95 && t < 3.0) || (t > T.exit - 0.1 && t < T.fo + 0.8) ? 4 : (t >= 3.0 && t < 4.9) || (t >= T.fo + 0.8 && t < T.fo + 2.4) ? 2 : 1;
+  const shutter = 0.5 / FPS;
   accum.times = N === 1 ? [t] : Array.from({ length: N }, (_, k) => t + (k / (N - 1) - 0.5) * shutter);
   composer.render();
   grade.uniforms.uTime.value = t;
