@@ -1,4 +1,4 @@
 node_modules/
 out/*
 !out/*_IG.mp4
-!out/*_poster.png
+!out/*_poster*.png
