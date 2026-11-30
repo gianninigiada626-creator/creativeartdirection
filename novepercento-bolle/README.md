@@ -4,26 +4,27 @@ Storia Instagram animata per l'uscita del singolo **BOLLE** di **novepercento**.
 
 | | |
 |---|---|
-| File | `out/novepercento_BOLLE_story_IG.mp4` (43 MB, pronto per Instagram) |
+| File | `out/novepercento_BOLLE_story_v2_IG.mp4` (pronto per Instagram) |
 | Formato | 1080×1920 (9:16), 30 fps, 15 s, H.264 High ~22 Mbps, BT.709, traccia audio AAC muta |
-| Master | `out/novepercento_BOLLE_story_1080x1920.mp4` (~130 Mbps, non versionato: si rigenera con `render.js`) |
-| Poster statico | `out/novepercento_BOLLE_story_poster.png` |
-| Safe zone | contenuti tra 270 px e 1640 px dall'alto (barre UI di Instagram libere) |
+| Poster | `out/novepercento_BOLLE_story_v2_poster.png` · variante BOLLE nero: `out/novepercento_BOLLE_story_v2_poster_nero.png` |
+| Safe zone | contenuti tra ~330 px e ~1570 px dall'alto (barre UI di Instagram libere) |
 
-## Lettering
-- **BOLLE**: lettering gonfiabile costruito su misura a "salsicciotti" 3D (riferimento Miu Miu), in rosa gomma da masticare come le bolle della cover. Si gonfia lettera per lettera come una bolla di chewing-gum.
-- **novepercento**: firma in inchiostro nero liquido e lucido (riferimento "l'Amore"), base font *Mr Dafoe* (OFL) con rilievo calcolato da distance field e scrittura progressiva.
-- **FUORI ORA**: *Unbounded ExtraBold* (OFL) estruso in 3D, crema con spessore rosa. Riga di servizio in *Space Mono*.
+## Direzione v2 — cinematografica, pulita
+- **BOLLE**: palloncini in stagnola in stile Miu Miu (segmenti gonfi schiacciati tra loro, pieghe, cucitura increspata), **bordeaux** lucido. Variante **nero**: `--variant black`.
+- **novepercento**: firma in cromo nero liquido (base *Mr Dafoe*, OFL) che si scrive.
+- **FUORI ORA**: cromo nero liquido a tratti organici disegnati a mano (riferimento Romy), che "colano" in sequenza. Nient'altro.
+- Sfondo bordeaux scuro, nessuna particella. Solo la bolla iniziale che scoppia e diventa la cover.
+- Camera: macro sulla bolla → carrellata indietro → deriva lenta; luce che scorre sulle superfici; motion blur reale (4 sotto-frame) nelle parti veloci; grana pellicola.
 
 ## Timeline
-0.0 bolla di sapone → 1.0 scoppio → cover che entra ruotando → 1.8 BOLLE si gonfia → 2.7 firma → 3.5 FUORI ORA → hold con camera in parallasse, bolle, caustiche d'acqua, riflesso sulla cover, onde sulle lettere a 8.3 s e 12.9 s.
+0.0 bolla → 1.05 scoppio, la cover nasce e ruota in posizione mentre la camera arretra → 2.45 BOLLE si gonfia → 3.25 firma → 3.95 FUORI ORA → hold con camera in deriva e riflessi in movimento.
 
 ## Rigenerare
 ```bash
 npm install
 pip install scipy scikit-image pillow
 python3 prep_assets.py
-node render.js --stills 2,6,10 --scale 0.5
-node render.js --video out/novepercento_BOLLE_story_1080x1920.mp4
+node render.js --stills 2,6,10 --scale 0.5 [--variant black]
+node render.js --video out/master.mp4 [--variant black]
 ```
 Tutto il motion è in `src/main.js` (three.js); `render.js` renderizza frame per frame in Chromium headless e codifica con ffmpeg.
