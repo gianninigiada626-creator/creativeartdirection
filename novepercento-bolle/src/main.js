@@ -14,6 +14,8 @@ const SCALE = parseFloat(Q.get('scale') || '1');
 const VARIANT = Q.get('bolle') || 'bordeaux';          // 'bordeaux' | 'black' (foil balloons) · 'amor' (stretched condensed) · 'anora' (dry-brush script)
 const BALLOONS = VARIANT === 'bordeaux' || VARIANT === 'black';
 const PAPER = Q.get('bg') === 'paper';                 // optional scanned book-cloth backdrop (off by default)
+const LOGO = VARIANT === 'logo';                       // the official red letterings (novepercento + Bolle)
+const BLACK_BG = Q.get('bg') === 'black';
 const W = Math.round(1080 * SCALE), H = Math.round(1920 * SCALE);
 const DURATION = 15, FPS = 30;
 
@@ -39,12 +41,14 @@ const py2y = py => (960 - py) / PX;   // story pixel row → world y
 
 // ───────────────────────── timeline & layout
 const T = { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, exit: 6.75, fo: 7.85 };
-const LAYOUT = VARIANT === 'amor'
+const LAYOUT = LOGO
+  ? { sig: py2y(418), cover: py2y(880), bolle: 0, logoB: py2y(1372), act1: py2y(935), fo: py2y(955) }
+  : VARIANT === 'amor'
   ? { sig: py2y(560), cover: py2y(1050), bolle: 0, act1: py2y(935), fo: py2y(955) }
   : VARIANT === 'anora'
   ? { sig: py2y(400), cover: py2y(862), bolle: 0, brush: py2y(1322), act1: py2y(940), fo: py2y(955) }
   : { sig: py2y(440), cover: py2y(905), bolle: py2y(1348), act1: py2y(918), fo: py2y(955) };
-const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX, brush: 650 / PX };
+const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX, brush: 650 / PX, nove: 660 / PX, bolleLogo: 610 / PX };
 
 // ───────────────────────── renderer / camera
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -174,10 +178,10 @@ scene.add(rim);
 // ───────────────────────── backdrop: dark bordeaux cyclorama with a soft light pool behind the cover
 const BG_Z = -2.0;
 const bgMat = new THREE.ShaderMaterial({
-  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, uPaper: { value: PAPER ? 1 : 0 }, tCloth: { value: null }, cA: { value: new THREE.Color('#6e0c18') }, cB: { value: new THREE.Color('#3a060d') }, cC: { value: new THREE.Color('#120105') } },
+  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, uPaper: { value: PAPER ? 1 : 0 }, tCloth: { value: null }, cA: { value: new THREE.Color(BLACK_BG ? '#1d1214' : '#6e0c18') }, cB: { value: new THREE.Color(BLACK_BG ? '#0c0708' : '#3a060d') }, cC: { value: new THREE.Color(BLACK_BG ? '#020101' : '#120105') }, cP: { value: new THREE.Color('#6e0c18') } },
   vertexShader: `varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `
-    uniform float uFlash, uLight, uPool, uPaper; uniform sampler2D tCloth; uniform vec3 cA, cB, cC; varying vec3 vW; varying vec2 vUv;
+    uniform float uFlash, uLight, uPool, uPaper; uniform sampler2D tCloth; uniform vec3 cA, cB, cC, cP; varying vec3 vW; varying vec2 vUv;
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
       vec2 p = vW.xy - vec2(-0.1, 0.55);
@@ -186,7 +190,7 @@ const bgMat = new THREE.ShaderMaterial({
       col = mix(col, cC, smoothstep(2.3, 6.0, r));
       col += cA * 0.32 * exp(-pow(length((vW.xy - vec2(0.0, 2.05)) * vec2(0.55, 1.6)), 2.0));   // soft pool behind the name
       col *= uLight;
-      col += cA * uPool * 2.3 * exp(-pow(length((vW.xy - vec2(0.0, 0.0)) * vec2(0.42, 0.85)), 2.0)) + cA * uPool * 0.5 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0));   // pool behind "fuori ora"
+      col += cP * uPool * 2.3 * exp(-pow(length((vW.xy - vec2(0.0, 0.0)) * vec2(0.42, 0.85)), 2.0)) + cP * uPool * 0.5 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0));   // pool behind "fuori ora"
       if (uPaper > 0.5) {                                                // scanned book-cloth, lit like the cyclorama
         float L = mix(1.0, 0.6, smoothstep(0.0, 2.6, r));
         L = mix(L, 0.22, smoothstep(2.3, 6.0, r));
@@ -477,7 +481,8 @@ bolleGroup.scale.setScalar(bolleGroup.userData.k);
 
 // ───────────────────────── async assets: cover + chrome scripts (signature, "fuori ora")
 const tl = new THREE.TextureLoader();
-let coverGroup, coverPivot, coverFront, coverShadow, glintMat, sig, fo, amor, brush;
+let coverGroup, coverPivot, coverFront, coverShadow, glintMat, sig, fo, amor, brush, bl;
+const coverU = { uBlur: { value: 0 } };
 const scriptMats = [];
 
 // liquid-chrome script: real 3D (displaced heightfield) + write-on with a tapering, closed ink tip
@@ -513,6 +518,43 @@ async function makeScript(prefix, inkWidth, segX, depthK) {
   return { group, pivot, mesh, U };
 }
 
+// official lettering render → real relief (displaced), original shading kept as emission, moving clear-coat reflections,
+// optional write-on (tapering ink tip) and mip-based defocus (uBlur) for rack-focus moments
+async function makeLogo(prefix, width, segX, depthK, withReveal) {
+  const keys = ['color', 'alpha', 'height', 'normal'].concat(withReveal ? ['reveal'] : []);
+  const [c, a, h, n, r] = await Promise.all(keys.map(k => tl.loadAsync(`assets/logos/${prefix}_${k}.png`)));
+  c.colorSpace = THREE.SRGBColorSpace;
+  [c, a, h, n, r].forEach(t => { if (t) t.anisotropy = 8; });
+  const U = { uReveal: { value: withReveal ? 0 : 2 }, tReveal: { value: r || a }, uTaper: { value: 0.06 }, uBlur: { value: 0 }, uInflate: { value: 1 } };
+  const w = width, hh = w * c.image.height / c.image.width;
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0x000000, emissive: 0xffffff, emissiveMap: c, alphaMap: a, transparent: true,
+    displacementMap: h, displacementScale: w * depthK, roughness: 0.4, specularIntensity: 0.0,
+    clearcoat: 0.75, clearcoatRoughness: 0.05, clearcoatNormalMap: n, clearcoatNormalScale: new THREE.Vector2(1, 1), envMapIntensity: 0.6,
+  });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uReveal; uniform float uTaper; uniform float uInflate; uniform sampler2D tReveal;\n' + sh.vertexShader.replace('#include <displacementmap_vertex>',
+      `#ifdef USE_DISPLACEMENTMAP
+         float rvv = texture2D(tReveal, vDisplacementMapUv).g;
+         float tap = 1.0 - smoothstep(uReveal - uTaper, uReveal, rvv);
+         transformed += normalize(objectNormal) * (texture2D(displacementMap, vDisplacementMapUv).x * displacementScale) * tap * uInflate;
+       #endif`);
+    sh.fragmentShader = 'uniform float uReveal; uniform float uBlur; uniform sampler2D tReveal;\n' + sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= texture(emissiveMap, vEmissiveMapUv, uBlur).rgb;`)
+      .replace('#include <alphamap_fragment>',
+        `diffuseColor.a *= texture(alphaMap, vAlphaMapUv, uBlur).g;
+         float rv = texture2D(tReveal, vAlphaMapUv).g;
+         diffuseColor.a *= 1.0 - smoothstep(uReveal - 0.02, uReveal, rv);`);
+  };
+  scriptMats.push(mat);
+  const group = new THREE.Group(), pivot = new THREE.Group();
+  group.add(pivot); scene.add(group);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hh, segX, Math.round(segX * hh / w)), mat);
+  pivot.add(mesh);
+  return { group, pivot, mesh, U, mat };
+}
+
 async function init() {
   const coverTex = await tl.loadAsync('assets/cover.jpg');
   coverTex.colorSpace = THREE.SRGBColorSpace;
@@ -521,6 +563,11 @@ async function init() {
   coverGroup = new THREE.Group(); coverPivot = new THREE.Group(); coverGroup.add(coverPivot); scene.add(coverGroup);
   coverFront = new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: coverTex, roughness: 0.3,
     clearcoat: 0.45, clearcoatRoughness: 0.1, specularIntensity: 0.25, envMapIntensity: 0.45 });
+  coverFront.onBeforeCompile = sh => {                     // rack focus on the artwork
+    Object.assign(sh.uniforms, coverU);
+    sh.fragmentShader = 'uniform float uBlur;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `totalEmissiveRadiance *= texture(emissiveMap, vEmissiveMapUv, uBlur).rgb;`);
+  };
   const edge = new THREE.MeshPhysicalMaterial({ color: '#3a0710', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.2 });
   const card = new THREE.Mesh(new THREE.BoxGeometry(S, S, 0.03), [edge, edge, edge, edge, coverFront, coverFront]);
   card.castShadow = true;
@@ -590,7 +637,11 @@ async function init() {
     brush = { group, U };
   }
 
-  sig = await makeScript('sig', SIZES.sig, 520, 0.0102 * 1.2);
+  if (LOGO) {
+    sig = await makeLogo('nove', SIZES.nove, 560, 0.0103 * 1.1, true);
+    bl = await makeLogo('bolle', SIZES.bolleLogo, 420, 0.134 * 0.42, false);
+    bl.mesh.renderOrder = 6;
+  } else sig = await makeScript('sig', SIZES.sig, 520, 0.0102 * 1.2);
   fo = await makeScript('fo', SIZES.fo, 760, 0.0135 * 1.35);
   fo.mesh.material.color.set('#c4c4c8'); fo.mesh.material.envMapIntensity = 1.3;
 }
@@ -714,6 +765,29 @@ function update(t) {
     o.g.rotation.set(0.02 * Math.sin(t * 0.6 + i) + (tx > 0 ? 0.25 * tx : 0), 0.04 * Math.sin(t * 0.5 + i * 0.8) * live + (tx > 0 ? (i % 2 ? 0.9 : -0.9) * tx * tx : 0),
       o.baseRot + (1 - sc) * (i % 2 ? 0.32 : -0.32) + (tx > 0 ? (i % 2 ? -0.35 : 0.35) * tx : 0));
   });
+
+  // OFFICIAL "Bolle" — blown out of the kid's gum bubble on the cover: it inflates and flies into place; at the exit it is let go
+  if (bl) {
+    const S = SIZES.cover;
+    const tb = t - T.bolle, tx = t - (T.exit + 0.05);
+    bl.group.visible = tb > 0 && tx < 1.9;
+    if (bl.group.visible) {
+      const travel = easeInOutCubic(tb / 1.2);
+      const sc = spring(tb, 0.95, 0.66), inf = spring(tb - 0.12, 1.25, 0.42);
+      const sx0 = -0.225 * S, sy0 = LAYOUT.cover - 0.357 * S;
+      const up = tx > 0 ? 5.2 * tx * tx + 0.35 * tx : 0;
+      bl.group.position.set(lerp(sx0, 0, travel) + (tx > 0 ? 0.25 * tx * Math.sin(tx * 2.6) : 0),
+        lerp(sy0, LAYOUT.logoB, travel) + 0.22 * Math.sin(Math.PI * travel) + 0.012 * Math.sin(t * 0.85) * live + up,
+        lerp(0.06, 0.45, travel) + 0.9 * Math.sin(Math.PI * travel) + (tx > 0 ? 1.4 * tx : 0));
+      bl.group.scale.setScalar(Math.max(0.001, lerp(0.14, 1, sc)));
+      bl.group.rotation.set(0.035 * Math.sin(t * 0.5) * live + (tx > 0 ? 0.3 * tx : 0),
+        lerp(-0.55, 0, travel) + 0.07 * Math.sin(t * 0.34 + 0.8) * live + (tx > 0 ? -0.5 * tx * tx : 0),
+        lerp(0.22, 0, sc) + (tx > 0 ? 0.25 * tx : 0));
+      bl.U.uInflate.value = clamp(lerp(0.0, 1.0, inf), 0, 1.3);
+      bl.U.uBlur.value = tx > 0 ? clamp(tx * 2.6, 0, 3.5) : 0;
+    }
+  }
+  if (coverGroup) coverU.uBlur.value = 3.2 * (1 - easeOutCubic((t - T.cover) / 1.0));
 
   // SIGNATURE — swings in while it writes; at the exit the ink retracts
   const ts = t - T.sig;

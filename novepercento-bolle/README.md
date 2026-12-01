@@ -9,6 +9,14 @@ Storia Instagram animata per l'uscita del singolo **BOLLE** di **novepercento**.
 | Poster | `out/novepercento_BOLLE_story_v2_poster.png` · variante BOLLE nero: `out/novepercento_BOLLE_story_v2_poster_nero.png` |
 | Safe zone | contenuti tra ~330 px e ~1570 px dall'alto (barre UI di Instagram libere) |
 
+## v5 — lettering ufficiali (novepercento + Bolle), bordeaux e nero
+Usa i render ufficiali, scontornati da `prep_logos.py` (colore senza aloni, matte, rilievo dalla silhouette + pieghe dall'ombreggiatura, normali).
+In scena sono piani a rilievo reale (displacement) con la luce originale come emissione e un clear-coat che fa scorrere riflessi veri.
+- "Bolle" nasce dalla bolla di gomma del bambino sulla cover, si gonfia e vola al suo posto; all'uscita sale e va fuori fuoco.
+- "novepercento" si scrive in 3D con punta d'inchiostro che si assottiglia.
+- La cover esce dallo scoppio sfocata e va a fuoco (rack focus via mip bias). Finale "fuori ora" come la v3.
+→ `out/novepercento_BOLLE_story_v5_bordeaux_IG.mp4` (`--variant logo --bg bordeaux`), `out/novepercento_BOLLE_story_v5_black_IG.mp4` (`--variant logo --bg black`).
+
 ## v4 — BOLLE stile AMOR
 Stessa regia e sfondo bordeaux della v3; cambia solo BOLLE: *Antonio* Bold stirato in verticale, rosso pieno stampato sopra la cover. Le lettere si stirano dal basso ed escono richiudendosi verso l'alto. → `out/novepercento_BOLLE_story_v4_amor_IG.mp4` (`--variant amor`).
 Restano nel codice, non usate: la variante a pennello (`--variant anora`) e lo sfondo telato (`--bg paper`, da `prep_paper.py`).
