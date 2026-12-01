@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.type(), m.text()); });
   page.on('pageerror', e => { console.log('[pageerror]', e.message); process.exit(2); });
-  await page.goto(`http://127.0.0.1:${port}/src/index.html?scale=${scale}&bolle=${arg('variant', 'bordeaux')}&bg=${arg('bg', '')}`);
+  await page.goto(`http://127.0.0.1:${port}/src/index.html?scale=${scale}&bolle=${arg('variant', 'bordeaux')}&bg=${arg('bg', '')}&fo=${arg('fo', '')}`);
   await page.waitForFunction(() => window.__ready === true || window.__error, null, { timeout: 180000 });
   const err = await page.evaluate(() => window.__error);
   if (err) throw new Error(err);

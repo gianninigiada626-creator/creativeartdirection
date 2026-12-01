@@ -40,15 +40,22 @@ const PX = 256;                       // px per world unit on the z=0 plane (cam
 const py2y = py => (960 - py) / PX;   // story pixel row → world y
 
 // ───────────────────────── timeline & layout
-const T = { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, exit: 6.75, fo: 7.85 };
-const LAYOUT = LOGO
+const FO_BELOW = Q.get('fo') === 'below';              // "fuori ora" written under Bolle instead of a separate finale
+const T = FO_BELOW
+  ? { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.15, exit: 99, fo: 4.35 }
+  : { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, exit: 6.75, fo: 7.85 };
+const LAYOUT = LOGO && FO_BELOW
+  ? { sig: py2y(368), cover: py2y(800), bolle: 0, logoB: py2y(1262), act1: py2y(945), fo: py2y(1522) }
+  : LOGO
   ? { sig: py2y(418), cover: py2y(880), bolle: 0, logoB: py2y(1372), act1: py2y(935), fo: py2y(955) }
   : VARIANT === 'amor'
   ? { sig: py2y(560), cover: py2y(1050), bolle: 0, act1: py2y(935), fo: py2y(955) }
   : VARIANT === 'anora'
   ? { sig: py2y(400), cover: py2y(862), bolle: 0, brush: py2y(1322), act1: py2y(940), fo: py2y(955) }
   : { sig: py2y(440), cover: py2y(905), bolle: py2y(1348), act1: py2y(918), fo: py2y(955) };
-const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX, brush: 650 / PX, nove: 660 / PX, bolleLogo: 610 / PX };
+const SIZES = FO_BELOW
+  ? { cover: 580 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 470 / PX, brush: 650 / PX, nove: 630 / PX, bolleLogo: 580 / PX }
+  : { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX, brush: 650 / PX, nove: 660 / PX, bolleLogo: 610 / PX };
 
 // ───────────────────────── renderer / camera
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -178,10 +185,10 @@ scene.add(rim);
 // ───────────────────────── backdrop: dark bordeaux cyclorama with a soft light pool behind the cover
 const BG_Z = -2.0;
 const bgMat = new THREE.ShaderMaterial({
-  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, uPaper: { value: PAPER ? 1 : 0 }, tCloth: { value: null }, cA: { value: new THREE.Color(BLACK_BG ? '#1d1214' : '#6e0c18') }, cB: { value: new THREE.Color(BLACK_BG ? '#0c0708' : '#3a060d') }, cC: { value: new THREE.Color(BLACK_BG ? '#020101' : '#120105') }, cP: { value: new THREE.Color('#6e0c18') } },
+  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, uPaper: { value: PAPER ? 1 : 0 }, tCloth: { value: null }, cA: { value: new THREE.Color(BLACK_BG ? '#1d1214' : '#6e0c18') }, cB: { value: new THREE.Color(BLACK_BG ? '#0c0708' : '#3a060d') }, cC: { value: new THREE.Color(BLACK_BG ? '#020101' : '#120105') }, cP: { value: new THREE.Color('#6e0c18') }, uPoolC: { value: new THREE.Vector2(0, 0) }, uPoolS: { value: new THREE.Vector2(0.42, 0.85) } },
   vertexShader: `varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `
-    uniform float uFlash, uLight, uPool, uPaper; uniform sampler2D tCloth; uniform vec3 cA, cB, cC, cP; varying vec3 vW; varying vec2 vUv;
+    uniform float uFlash, uLight, uPool, uPaper; uniform sampler2D tCloth; uniform vec3 cA, cB, cC, cP; uniform vec2 uPoolC, uPoolS; varying vec3 vW; varying vec2 vUv;
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
       vec2 p = vW.xy - vec2(-0.1, 0.55);
@@ -190,7 +197,7 @@ const bgMat = new THREE.ShaderMaterial({
       col = mix(col, cC, smoothstep(2.3, 6.0, r));
       col += cA * 0.32 * exp(-pow(length((vW.xy - vec2(0.0, 2.05)) * vec2(0.55, 1.6)), 2.0));   // soft pool behind the name
       col *= uLight;
-      col += cP * uPool * 2.3 * exp(-pow(length((vW.xy - vec2(0.0, 0.0)) * vec2(0.42, 0.85)), 2.0)) + cP * uPool * 0.5 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0));   // pool behind "fuori ora"
+      col += cP * uPool * 2.3 * exp(-pow(length((vW.xy - uPoolC) * uPoolS), 2.0)) + cP * uPool * 0.5 * exp(-pow(length((vW.xy - uPoolC) * uPoolS * 0.52), 2.0));   // pool behind "fuori ora"
       if (uPaper > 0.5) {                                                // scanned book-cloth, lit like the cyclorama
         float L = mix(1.0, 0.6, smoothstep(0.0, 2.6, r));
         L = mix(L, 0.22, smoothstep(2.3, 6.0, r));
@@ -663,7 +670,7 @@ function update(t) {
   const e = easeInOutCubic((t - (T.exit - 0.2)) / 2.1);
   const lift = Math.sin(Math.PI * clamp((t - T.exit) / 2.0)) * 0.5;
   const h2 = easeInOutSine((t - 8.7) / 6.3);
-  cz = lerp(cz, 13.2, e) - 0.75 * h2;
+  cz = lerp(cz, 13.2, e) - (FO_BELOW ? 0.3 : 0.75) * h2;
   cx = lerp(cx, 0.0, e) + 0.22 * h2;
   ty = lerp(ty, 0.0, e) + lift;
   cy = lerp(cy, 0.06, e) + lift * 0.35 + 0.05 * h2;
@@ -672,7 +679,8 @@ function update(t) {
   camera.rotateZ(lerp(-0.035, 0, pull) + 0.012 * Math.sin(Math.PI * clamp((t - T.exit) / 2.2)));
 
   // light travels across every glossy surface; two fast light-sweeps over the chrome in the finale
-  const sweepRot = 0.95 * easeInOutCubic((t - 10.3) / 1.5) + 0.95 * easeInOutCubic((t - 13.0) / 1.5);
+  const sweepRot = FO_BELOW ? 0.9 * easeInOutCubic((t - 7.4) / 1.6) + 0.9 * easeInOutCubic((t - 11.4) / 1.6)
+    : 0.95 * easeInOutCubic((t - 10.3) / 1.5) + 0.95 * easeInOutCubic((t - 13.0) / 1.5);
   envRot.set(0.05 * Math.sin(t * 0.2), lerp(-0.25, 0.55, easeInOutSine(t / 15)) + sweepRot, 0);
   scene.environmentRotation.copy(envRot);
   scriptMats.forEach(m => m.envMapRotation.copy(envRot));
@@ -682,7 +690,8 @@ function update(t) {
   const out = smooth(T.exit, T.exit + 1.3, t);
   bgMat.uniforms.uFlash.value = t > T.pop ? Math.exp(-(t - T.pop) * 7) : 0;
   bgMat.uniforms.uLight.value = lerp(1.0, 0.42, out);
-  bgMat.uniforms.uPool.value = smooth(T.fo - 0.4, T.fo + 1.6, t);
+  bgMat.uniforms.uPool.value = FO_BELOW ? 0.55 * smooth(T.fo - 0.2, T.fo + 1.6, t) : smooth(T.fo - 0.4, T.fo + 1.6, t);
+  if (FO_BELOW) { bgMat.uniforms.uPoolC.value.set(0, LAYOUT.fo); bgMat.uniforms.uPoolS.value.set(0.62, 2.1); }
   bgShadow.material.opacity = 0.6 * (1 - out);
   grade.uniforms.uTime.value = t;
   grade.uniforms.uFade.value = smooth(0.0, 0.6, t);
@@ -743,7 +752,7 @@ function update(t) {
   coverPivot.rotation.set(0.035 * Math.sin(t * 0.5 + 0.4) * live, 0.07 * Math.sin(t * 0.37 - 0.2) * live, 0);
   coverPivot.position.y = 0.02 * Math.sin(t * 0.7) * live;
   const sweep = (t0, d) => (t >= t0 && t <= t0 + d) ? lerp(-0.35, 1.35, easeInOutCubic((t - t0) / d)) : -2;
-  glintMat.uniforms.uG.value = sweep(5.0, 1.4);
+  glintMat.uniforms.uG.value = FO_BELOW ? Math.max(sweep(6.4, 1.4), sweep(10.4, 1.5)) : sweep(5.0, 1.4);
 
   // BOLLE — foil balloons inflate one by one (crumpled → taut) … then are let go and float up out of frame
   bolleGroup.position.set(0, LAYOUT.bolle, 0.5);
@@ -783,7 +792,7 @@ function update(t) {
       bl.group.rotation.set(0.035 * Math.sin(t * 0.5) * live + (tx > 0 ? 0.3 * tx : 0),
         lerp(-0.55, 0, travel) + 0.07 * Math.sin(t * 0.34 + 0.8) * live + (tx > 0 ? -0.5 * tx * tx : 0),
         lerp(0.22, 0, sc) + (tx > 0 ? 0.25 * tx : 0));
-      bl.U.uInflate.value = clamp(lerp(0.0, 1.0, inf), 0, 1.3);
+      bl.U.uInflate.value = clamp(lerp(0.0, 1.0, inf), 0, 1.3) * (1 + 0.06 * Math.sin(t * 1.7) * smooth(4.0, 5.5, t));   // breathes like a gum bubble
       bl.U.uBlur.value = tx > 0 ? clamp(tx * 2.6, 0, 3.5) : 0;
     }
   }

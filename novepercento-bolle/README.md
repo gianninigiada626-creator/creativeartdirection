@@ -9,6 +9,10 @@ Storia Instagram animata per l'uscita del singolo **BOLLE** di **novepercento**.
 | Poster | `out/novepercento_BOLLE_story_v2_poster.png` · variante BOLLE nero: `out/novepercento_BOLLE_story_v2_poster_nero.png` |
 | Safe zone | contenuti tra ~330 px e ~1570 px dall'alto (barre UI di Instagram libere) |
 
+## v6 — "fuori ora" sotto Bolle (nessun finale separato)
+Come la v5, ma senza uscita: "fuori ora" (corsivo cromo) si scrive sotto "Bolle" con una luce morbida dietro; poi hold con deriva di camera, Bolle che "respira" e due tagli di luce (7.4 s, 11.4 s).
+→ `out/novepercento_BOLLE_story_v6_bordeaux_IG.mp4`, `out/novepercento_BOLLE_story_v6_black_IG.mp4` (`--variant logo --bg <bordeaux|black> --fo below`).
+
 ## v5 — lettering ufficiali (novepercento + Bolle), bordeaux e nero
 Usa i render ufficiali, scontornati da `prep_logos.py` (colore senza aloni, matte, rilievo dalla silhouette + pieghe dall'ombreggiatura, normali).
 In scena sono piani a rilievo reale (displacement) con la luce originale come emissione e un clear-coat che fa scorrere riflessi veri.
