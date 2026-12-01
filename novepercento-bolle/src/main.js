@@ -5,10 +5,15 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { TTFLoader } from 'three/addons/loaders/TTFLoader.js';
+import { Font } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
 const Q = new URLSearchParams(location.search);
 const SCALE = parseFloat(Q.get('scale') || '1');
-const VARIANT = Q.get('bolle') || 'bordeaux';          // 'bordeaux' | 'black'
+const VARIANT = Q.get('bolle') || 'bordeaux';          // 'bordeaux' | 'black' (foil balloons) · 'amor' (stretched condensed) · 'anora' (dry-brush script)
+const BALLOONS = VARIANT === 'bordeaux' || VARIANT === 'black';
+const PAPER = !BALLOONS || Q.get('bg') === 'paper';   // scanned book-cloth backdrop
 const W = Math.round(1080 * SCALE), H = Math.round(1920 * SCALE);
 const DURATION = 15, FPS = 30;
 
@@ -34,8 +39,12 @@ const py2y = py => (960 - py) / PX;   // story pixel row → world y
 
 // ───────────────────────── timeline & layout
 const T = { pop: 1.05, cover: 1.05, bolle: 2.45, sig: 3.25, exit: 6.75, fo: 7.85 };
-const LAYOUT = { sig: py2y(440), cover: py2y(905), bolle: py2y(1348), act1: py2y(918), fo: py2y(955) };
-const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX };
+const LAYOUT = VARIANT === 'amor'
+  ? { sig: py2y(560), cover: py2y(1050), bolle: 0, act1: py2y(935), fo: py2y(955) }
+  : VARIANT === 'anora'
+  ? { sig: py2y(400), cover: py2y(862), bolle: 0, brush: py2y(1322), act1: py2y(940), fo: py2y(955) }
+  : { sig: py2y(440), cover: py2y(905), bolle: py2y(1348), act1: py2y(918), fo: py2y(955) };
+const SIZES = { cover: 600 / PX, bolle: 570 / PX, sig: 560 / PX, fo: 870 / PX, brush: 650 / PX };
 
 // ───────────────────────── renderer / camera
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -165,10 +174,10 @@ scene.add(rim);
 // ───────────────────────── backdrop: dark bordeaux cyclorama with a soft light pool behind the cover
 const BG_Z = -2.0;
 const bgMat = new THREE.ShaderMaterial({
-  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, cA: { value: new THREE.Color('#6e0c18') }, cB: { value: new THREE.Color('#3a060d') }, cC: { value: new THREE.Color('#120105') } },
-  vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  uniforms: { uFlash: { value: 0 }, uLight: { value: 1 }, uPool: { value: 0 }, uPaper: { value: PAPER ? 1 : 0 }, tCloth: { value: null }, cA: { value: new THREE.Color('#6e0c18') }, cB: { value: new THREE.Color('#3a060d') }, cC: { value: new THREE.Color('#120105') } },
+  vertexShader: `varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `
-    uniform float uFlash, uLight, uPool; uniform vec3 cA, cB, cC; varying vec3 vW;
+    uniform float uFlash, uLight, uPool, uPaper; uniform sampler2D tCloth; uniform vec3 cA, cB, cC; varying vec3 vW; varying vec2 vUv;
     float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main(){
       vec2 p = vW.xy - vec2(-0.1, 0.55);
@@ -178,16 +187,25 @@ const bgMat = new THREE.ShaderMaterial({
       col += cA * 0.32 * exp(-pow(length((vW.xy - vec2(0.0, 2.05)) * vec2(0.55, 1.6)), 2.0));   // soft pool behind the name
       col *= uLight;
       col += cA * uPool * 2.3 * exp(-pow(length((vW.xy - vec2(0.0, 0.0)) * vec2(0.42, 0.85)), 2.0)) + cA * uPool * 0.5 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0));   // pool behind "fuori ora"
+      if (uPaper > 0.5) {                                                // scanned book-cloth, lit like the cyclorama
+        float L = mix(1.0, 0.6, smoothstep(0.0, 2.6, r));
+        L = mix(L, 0.22, smoothstep(2.3, 6.0, r));
+        L += 0.28 * exp(-pow(length((vW.xy - vec2(0.0, 2.05)) * vec2(0.55, 1.6)), 2.0));
+        L *= uLight;
+        L += uPool * (2.0 * exp(-pow(length(vW.xy * vec2(0.42, 0.85)), 2.0)) + 0.45 * exp(-pow(length(vW.xy * vec2(0.22, 0.4)), 2.0)));
+        col = texture2D(tCloth, vUv).rgb * L * 0.95;
+      }
       col += vec3(1.0, 0.5, 0.55) * uFlash * smoothstep(3.0, 0.0, length(vW.xy - vec2(0.0, 0.4))) * 0.22;
       col += (hash(gl_FragCoord.xy) - 0.5) * 0.004;                     // dither against banding
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
-const bg = new THREE.Mesh(new THREE.PlaneGeometry(18, 26), bgMat);
-bg.position.z = BG_Z;
+const BG_W = PAPER ? 6.4 : 18, BG_H = PAPER ? 10.6 : 26, BG_Y = PAPER ? 0.4 : 0;
+const bg = new THREE.Mesh(new THREE.PlaneGeometry(BG_W, BG_H), bgMat);
+bg.position.set(0, BG_Y, BG_Z);
 scene.add(bg);
-const bgShadow = new THREE.Mesh(new THREE.PlaneGeometry(18, 26), new THREE.ShadowMaterial({ color: '#0c0003', opacity: 0.6 }));
-bgShadow.position.z = BG_Z + 0.01;
+const bgShadow = new THREE.Mesh(new THREE.PlaneGeometry(BG_W, BG_H), new THREE.ShadowMaterial({ color: '#0c0003', opacity: 0.6 }));
+bgShadow.position.set(0, BG_Y, BG_Z + 0.01);
 bgShadow.receiveShadow = true;
 scene.add(bgShadow);
 
@@ -434,7 +452,7 @@ const bolleLetters = [];
 {
   const overlap = 0.13, ROT = [-0.07, 0.045, -0.05, 0.065, -0.04], DY = [0.02, 0.035, -0.03, 0.02, -0.01], DZ = [0.03, -0.02, 0.04, -0.03, 0.02], SC = [1.05, 1.02, 0.96, 1.01, 0.97];
   let cursor = 0;
-  BOLLE_DEF.forEach((L, i) => {
+  if (BALLOONS) BOLLE_DEF.forEach((L, i) => {
     const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
     const tubes = L.strokes.map((st, k) => {
       const tb = new Tube(st.p, { R: st.R, zS: 0.74, NT: 84, step: 0.007, capRings: 18, seed: i * 7 + k * 1.7 + 0.5, mult: pillow, bulge: 0.0, fan: 0.08, ruffle: 0.014, ruffleF: 83, wob: 0.018 });
@@ -459,7 +477,7 @@ bolleGroup.scale.setScalar(bolleGroup.userData.k);
 
 // ───────────────────────── async assets: cover + chrome scripts (signature, "fuori ora")
 const tl = new THREE.TextureLoader();
-let coverGroup, coverPivot, coverFront, coverShadow, glintMat, sig, fo;
+let coverGroup, coverPivot, coverFront, coverShadow, glintMat, sig, fo, amor, brush;
 const scriptMats = [];
 
 // liquid-chrome script: real 3D (displaced heightfield) + write-on with a tapering, closed ink tip
@@ -518,6 +536,59 @@ async function init() {
   });
   const glint = new THREE.Mesh(new THREE.PlaneGeometry(S, S), glintMat);
   glint.position.z = 0.018; coverPivot.add(glint);
+
+  if (PAPER) {
+    const cloth = await tl.loadAsync('assets/cloth.jpg');
+    cloth.colorSpace = THREE.SRGBColorSpace; cloth.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    bgMat.uniforms.tCloth.value = cloth;
+  }
+
+  // ALT A — "AMOR": stretched condensed grotesk printed over the cover
+  if (VARIANT === 'amor') {
+    const font = new Font(await new TTFLoader().loadAsync('assets/fonts/Antonio700_clean.ttf'));
+    const word = [...'BOLLE'];
+    const geos = word.map(ch => { const g = new TextGeometry(ch, { font, size: 1, depth: 1, curveSegments: 18, bevelEnabled: false }); g.computeBoundingBox(); return g; });
+    const widths = geos.map(g => g.boundingBox.max.x - g.boundingBox.min.x);
+    const capH = geos[0].boundingBox.max.y - geos[0].boundingBox.min.y;
+    const tW = 0.92 * S, gap = 0.02 * S, tH = 0.84 * S;
+    const sx = (tW - gap * (word.length - 1)) / widths.reduce((a, b) => a + b, 0), sy = tH / capH;
+    const front = new THREE.MeshBasicMaterial({ color: '#d80000' });
+    const side = new THREE.MeshStandardMaterial({ color: '#7a0000', roughness: 0.5 });
+    amor = { letters: [], front, red: new THREE.Color('#d80000') };
+    let x = -tW / 2;
+    geos.forEach((g, i) => {
+      const bb = g.boundingBox;
+      g.translate(-(bb.min.x + bb.max.x) / 2, -geos[0].boundingBox.min.y, 0);
+      g.scale(sx, sy, 0.022);
+      const m = new THREE.Mesh(g, [front, side]); m.castShadow = true;
+      const holder = new THREE.Group(); holder.add(m);
+      const cx = x + widths[i] * sx / 2;
+      holder.position.set(cx, -tH / 2 - 0.01 * S, 0.02);
+      coverPivot.add(holder);
+      amor.letters.push({ holder, cx, bottom: -tH / 2 - 0.01 * S, h: tH });
+      x += widths[i] * sx + gap;
+    });
+  }
+
+  // ALT B — "Anora": dry-brush red script painted across the bottom of the cover
+  if (VARIANT === 'anora') {
+    const [bc, br] = await Promise.all(['brush_color', 'brush_reveal'].map(n => tl.loadAsync(`assets/${n}.png`)));
+    bc.colorSpace = THREE.SRGBColorSpace; bc.anisotropy = 8;
+    const U = { uReveal: { value: 0 }, tReveal: { value: br } };
+    const mat = new THREE.MeshBasicMaterial({ map: bc, transparent: true, depthWrite: false });
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.fragmentShader = 'uniform float uReveal; uniform sampler2D tReveal;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        `#include <map_fragment>
+         float rvb = texture2D(tReveal, vMapUv).r;
+         diffuseColor.a *= 1.0 - smoothstep(uReveal - 0.025, uReveal, rvb);`);
+    };
+    const bw = SIZES.brush / 0.92, bh = bw * bc.image.height / bc.image.width;
+    const group = new THREE.Group(); scene.add(group);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat); mesh.renderOrder = 5;
+    group.add(mesh);
+    brush = { group, U };
+  }
 
   sig = await makeScript('sig', SIZES.sig, 520, 0.0102 * 1.2);
   fo = await makeScript('fo', SIZES.fo, 760, 0.0135 * 1.35);
@@ -595,6 +666,28 @@ function update(t) {
   coverGroup.scale.setScalar(Math.max(0.001, lerp(0.22, 1, s)));
   coverGroup.rotation.set((1 - s) * 0.4 - 0.55 * ce, (1 - s) * -Math.PI + 0.45 * ce, (1 - s) * 0.12 + 0.1 * ce);
   coverFront.emissiveIntensity = 1 - 0.9 * Math.pow(ce, 0.7);
+  if (amor) {                                         // letters stretch up from the baseline · at the exit they snap shut upwards
+    amor.front.color.copy(amor.red).multiplyScalar(coverFront.emissiveIntensity);
+    amor.letters.forEach((L, i) => {
+      const ti = t - (T.bolle + i * 0.075), tx = t - (T.exit - 0.1 + i * 0.045);
+      const sIn = spring(ti, 1.6, 0.6), sOut = easeInCubic(tx / 0.4);
+      L.holder.visible = ti > 0 && sOut < 1;
+      if (!L.holder.visible) return;
+      const sy = tx > 0 ? 1 - sOut : Math.max(0.001, sIn);
+      L.holder.scale.set(1 + 0.35 * (1 - clamp(sIn)) + 0.2 * sOut, Math.max(0.001, sy), 1);
+      L.holder.position.set(L.cx, L.bottom + (tx > 0 ? L.h * (1 - sy) : 0), 0.02 + 0.35 * (1 - clamp(sIn)));
+    });
+  }
+  if (brush) {                                        // painted on in one gesture · wiped off at the exit
+    const tb = t - (T.bolle + 0.05), tx = t - T.exit;
+    const rIn = easeInOutSine(tb / 1.0), rOut = easeInOutSine(tx / 0.55);
+    brush.group.visible = tb > 0 && rOut < 1;
+    brush.U.uReveal.value = Math.min(lerp(-0.02, 1.03, rIn), lerp(1.03, -0.03, rOut));
+    const k = easeOutCubic(tb / 1.7);
+    brush.group.position.set(0.04, LAYOUT.brush + 0.012 * Math.sin(t * 0.8) + 0.3 * rOut, lerp(0.05, 0.42, k));
+    brush.group.rotation.set(0.03 * Math.sin(t * 0.45) * live, lerp(-0.4, 0, k) + 0.05 * Math.sin(t * 0.36 + 0.5) * live, lerp(0.05, 0, k));
+    brush.group.scale.setScalar(lerp(1.14, 1, k));
+  }
   coverShadow.material.opacity = 0.5 * (1 - ce);
   coverPivot.rotation.set(0.035 * Math.sin(t * 0.5 + 0.4) * live, 0.07 * Math.sin(t * 0.37 - 0.2) * live, 0);
   coverPivot.position.y = 0.02 * Math.sin(t * 0.7) * live;
