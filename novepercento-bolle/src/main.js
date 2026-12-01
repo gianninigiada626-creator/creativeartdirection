@@ -13,7 +13,7 @@ const Q = new URLSearchParams(location.search);
 const SCALE = parseFloat(Q.get('scale') || '1');
 const VARIANT = Q.get('bolle') || 'bordeaux';          // 'bordeaux' | 'black' (foil balloons) · 'amor' (stretched condensed) · 'anora' (dry-brush script)
 const BALLOONS = VARIANT === 'bordeaux' || VARIANT === 'black';
-const PAPER = !BALLOONS || Q.get('bg') === 'paper';   // scanned book-cloth backdrop
+const PAPER = Q.get('bg') === 'paper';                 // optional scanned book-cloth backdrop (off by default)
 const W = Math.round(1080 * SCALE), H = Math.round(1920 * SCALE);
 const DURATION = 15, FPS = 30;
 

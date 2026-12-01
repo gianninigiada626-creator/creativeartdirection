@@ -9,10 +9,9 @@ Storia Instagram animata per l'uscita del singolo **BOLLE** di **novepercento**.
 | Poster | `out/novepercento_BOLLE_story_v2_poster.png` · variante BOLLE nero: `out/novepercento_BOLLE_story_v2_poster_nero.png` |
 | Safe zone | contenuti tra ~330 px e ~1570 px dall'alto (barre UI di Instagram libere) |
 
-## v4 — due alternative per BOLLE su telato scansionato
-Stessa regia della v3, cambia solo il lettering di BOLLE; sfondo = telato da libro scansionato (trama, pieghe, graffi, usura), generato proceduralmente da `prep_paper.py`.
-- **A · AMOR** (`--variant amor`): *Antonio* Bold stirato in verticale, rosso pieno stampato sopra la cover; le lettere si stirano dal basso ed escono richiudendosi verso l'alto. → `out/novepercento_BOLLE_story_v4_amor_IG.mp4`
-- **B · Anora** (`--variant anora`): *Kaushan Script* inclinato e allungato, pennello secco rosso, dipinto a cavallo del bordo della cover e cancellato all'uscita. → `out/novepercento_BOLLE_story_v4_anora_IG.mp4`
+## v4 — BOLLE stile AMOR
+Stessa regia e sfondo bordeaux della v3; cambia solo BOLLE: *Antonio* Bold stirato in verticale, rosso pieno stampato sopra la cover. Le lettere si stirano dal basso ed escono richiudendosi verso l'alto. → `out/novepercento_BOLLE_story_v4_amor_IG.mp4` (`--variant amor`).
+Restano nel codice, non usate: la variante a pennello (`--variant anora`) e lo sfondo telato (`--bg paper`, da `prep_paper.py`).
 
 ## v3 — finale in corsivo
 Atto 1 come la v2 (bolla → cover → BOLLE → firma). A 6.75 s i palloncini di BOLLE vengono lasciati andare e salgono fuori campo, la cover sprofonda nel buio, la firma si ritira. Da 7.85 s **"fuori ora"** resta da solo: corsivo in cromo nero liquido, 3D vero (heightfield), si scrive mentre ruota verso la camera, su un occhio di bue rosso; due tagli di luce attraversano il cromo nel finale.
